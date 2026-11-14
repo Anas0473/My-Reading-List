@@ -70,6 +70,10 @@ those editions remain part of the website's cloud library.
 Click an unsaved book's status button to add it to Plan to Read. Click a yellow
 status button to remove the book from My Lists; use the arrow to choose a different
 list. Up to two separate Undo notifications are shown for the latest actions.
+Moving a book gives it a new date in the destination list, so it appears first
+when sorted by Date Added (newest). Undo restores its previous date and position.
+Open Library sync preserves the local date while the book remains on the same
+shelf; a move made on Open Library uses its logged date when available.
 Edition previews scale to the window height and expand while the list menu is open,
 so all list options stay visible without scrolling. On roomy desktop windows,
 edition previews use the same cover size and dialog width as Book details.

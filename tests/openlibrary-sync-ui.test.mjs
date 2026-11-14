@@ -112,6 +112,25 @@ test('sync replaces stale author and missing cover without losing personal metad
   assert.equal(context.viewRefreshes, 1);
 });
 
+test('sync retains the local shelf date but uses the logged date for remote moves', async () => {
+  const { context, sync } = setup([book], [{ ...book, dateAdded: 500 }]);
+  await sync();
+  assert.equal(context.localBooks[0].dateAdded, 1);
+
+  const moved = setup([book], [{ ...book, status: 'Reading', dateAdded: 500 }]);
+  await moved.sync();
+  assert.equal(moved.context.localBooks[0].status, 'Reading');
+  assert.equal(moved.context.localBooks[0].dateAdded, 500);
+});
+
+test('sync keeps a local-only book’s date when it becomes synced on the same shelf', async () => {
+  const { openLibrarySyncUsername, openLibraryRemoved, ...localBook } = book;
+  const { context, sync } = setup([localBook], [{ ...book, dateAdded: 500 }]);
+  await sync();
+  assert.equal(context.localBooks.length, 1);
+  assert.equal(context.localBooks[0].dateAdded, 1);
+});
+
 test('unchanged sync finishes without redrawing or closing the dialog', async () => {
   const { context, sync } = setup([book]);
   await sync();

@@ -3645,11 +3645,13 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
               ...book,
               isbn: book.isbn || previousSyncedBook?.isbn || null,
               publisher: book.publisher || previousSyncedBook?.publisher || null,
-              dateAdded: book.dateAdded || previousSyncedBook?.dateAdded || Date.now(),
               openLibrarySyncUsername: username,
               openLibraryRemoved: false,
             };
             const existingIndex = nextBookIndex.findIndex(syncedBook);
+            const existingBook = existingIndex >= 0 ? nextBooks[existingIndex] : previousSyncedBook;
+            syncedBook.dateAdded = (existingBook?.status === book.status && existingBook.dateAdded)
+              || book.dateAdded || existingBook?.dateAdded || Date.now();
 
             if (existingIndex >= 0) {
               const { openLibraryLocalOnly, ...existingBook } = nextBooks[existingIndex];
@@ -5583,10 +5585,16 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
 
         const existingIndex = localBooks.findIndex((item) => isSameBook(item, book));
         const previousBook = existingIndex >= 0 ? localBooks[existingIndex] : null;
+        const moved = previousBook && previousBook.status !== book.status;
+        const movedDate = moved
+          ? localBooks.reduce((latest, item) => item.status === book.status
+            ? Math.max(latest, (Number(item.dateAdded) || 0) + 1)
+            : latest, Date.now())
+          : 0;
         const updatedBook = {
           ...(previousBook || {}),
           ...book,
-          dateAdded: (previousBook?.dateAdded || null)
+          dateAdded: movedDate || (previousBook?.dateAdded || null)
             || book.dateAdded
             || Date.now(),
         };

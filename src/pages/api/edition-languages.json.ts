@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { openLibraryHeaders } from '../../lib/openlibrary-agent.ts';
 
 const maxBatchSize = 40;
 const maxConcurrentRequests = 8;
@@ -44,7 +45,7 @@ export const POST: APIRoute = async ({ request }) => {
         try {
           const response = await fetch(`https://openlibrary.org/books/${editionId}.json`, {
             signal: controller.signal,
-            headers: { 'User-Agent': 'my-book-library/0.0.1' },
+            headers: openLibraryHeaders,
           });
           if (response.ok) {
             const record = await response.json();

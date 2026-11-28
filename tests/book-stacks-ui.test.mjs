@@ -4,9 +4,10 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-const source = readFileSync(new URL('../src/components/BookSearch.astro', import.meta.url), 'utf8');
-const start = source.indexOf('  function renderStack()');
-const end = source.indexOf("  document.addEventListener('click'", start);
+const source = readFileSync(new URL('../src/components/BookSearch.astro', import.meta.url), 'utf8')
+  + readFileSync(new URL('../src/scripts/book-search.ts', import.meta.url), 'utf8');
+const start = source.indexOf('function renderStack()');
+const end = source.indexOf("document.addEventListener('click'", start);
 assert.ok(start > 0 && end > start);
 const script = ts.transpile(source.slice(start, end), { target: ts.ScriptTarget.ES2022 });
 
@@ -16,6 +17,7 @@ function harness() {
     hidden: true, textContent: '', dataset: {}, attributes: {},
     setAttribute(name, value) { this.attributes[name] = value; },
     replaceChildren() {},
+    querySelectorAll() { return []; },
     addEventListener(name, callback) { listeners.set(this, { ...(listeners.get(this) || {}), [name]: callback }); },
   });
   const tiles = ['biography', 'fantasy'].map((stack) => ({
@@ -32,6 +34,7 @@ function harness() {
     stackTiles: tiles, currentQuery: '', currentHideAdded: false, currentReadableOnly: false,
     isInMyLists: (book) => book.workKey === '/works/OL1W',
     renderBookCards(_container, books) { renders.push(books); },
+    skeletonCards: () => '',
     fetch(url) { return new Promise((resolve) => pending.push({ url, resolve })); },
   });
   vm.runInContext(`let selectedStack = '', stackBooks = [], stackPage = 0, stackHasMore = false,

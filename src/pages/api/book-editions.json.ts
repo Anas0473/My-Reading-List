@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { openLibraryHeaders } from '../../lib/openlibrary-agent.ts';
 
 const EDITIONS_PAGE_SIZE = 1000;
 // A safety cap for works with an extreme number of editions.
@@ -34,7 +35,7 @@ export const GET: APIRoute = async ({ url }) => {
         limit: '1',
       });
       const searchResponse = await fetch(`https://openlibrary.org/search.json?${searchParams}`, {
-        headers: { 'User-Agent': 'my-book-library/0.0.1' },
+        headers: openLibraryHeaders,
       });
       if (!searchResponse.ok) return unavailableResponse();
       const searchData = await searchResponse.json();
@@ -55,7 +56,7 @@ export const GET: APIRoute = async ({ url }) => {
         fields: 'key,title,subtitle,publish_date,publishers,isbn_10,isbn_13,covers,languages,ocaid',
       });
       const response = await fetch(`https://openlibrary.org/${workKey}/editions.json?${params}`, {
-        headers: { 'User-Agent': 'my-book-library/0.0.1' },
+        headers: openLibraryHeaders,
       });
       if (!response.ok) throw new Error(`Open Library responded with ${response.status}`);
       return response.json();

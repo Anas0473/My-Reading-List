@@ -1,3 +1,4 @@
+import { openLibraryHeaders } from './openlibrary-agent.ts';
 // Borrowable or public; printdisabled is only readable by print-disabled users.
 export const READABLE_FILTER = 'ebook_access:[borrowable TO *]';
 export const READABLE_ACCESS = ['borrowable', 'public'];
@@ -24,7 +25,7 @@ async function searchBatch(workKeys: string[], language?: string) {
   try {
     const response = await fetch(`https://openlibrary.org/search.json?${params}`, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'my-book-library/0.0.1' },
+      headers: openLibraryHeaders,
     });
     if (!response.ok) throw new Error(`Open Library responded with ${response.status}`);
     const data = await response.json();
@@ -70,7 +71,7 @@ async function searchEditionBatch(editionIds: string[]) {
   try {
     const response = await fetch(`https://openlibrary.org/search.json?${params}`, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'my-book-library/0.0.1' },
+      headers: openLibraryHeaders,
     });
     if (!response.ok) throw new Error(`Open Library responded with ${response.status}`);
     const data = await response.json();

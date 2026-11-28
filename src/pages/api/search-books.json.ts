@@ -1,7 +1,10 @@
 import type { APIRoute } from 'astro';
-import { communityRating } from '../../lib/community-rating';
-import { findMatchingEdition as lookupMatchingEdition } from '../../lib/editions';
-import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../lib/responsive-page-size';
+import { communityRating } from '../../lib/community-rating.ts';
+import { findMatchingEdition as lookupMatchingEdition } from '../../lib/editions.ts';
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../lib/responsive-page-size.ts';
+import { openLibraryHeaders } from '../../lib/openlibrary-agent.ts';
+import { fetchGoogleBooksFallback } from '../../lib/google-books.ts';
+import { sharedCacheGet, sharedCacheGetMany, sharedCacheSet, sharedCacheSetMany } from '../../lib/shared-cache.ts';
 
 const matchingEditionCache = new Map<string, { expiresAt: number; edition: any }>();
 const findSearchMatchingEdition = async (
@@ -10,10 +13,10 @@ const findSearchMatchingEdition = async (
   const key = JSON.stringify([args[0], args[1], args[2], args[4]]);
   const cached = matchingEditionCache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.edition;
+  // Lookup failures throw; null means the work has no matching edition, which is cached too
+  // (more briefly) so repeat searches do not ask again.
   const edition = await lookupMatchingEdition(args[0], args[1], args[2], args[3], args[4], true);
-  if (edition) {
-    matchingEditionCache.set(key, { expiresAt: Date.now() + 10 * 60 * 1000, edition });
-  }
+  matchingEditionCache.set(key, { expiresAt: Date.now() + (edition ? 10 : 5) * 60 * 1000, edition });
   return edition;
 };
 
@@ -39,14 +42,31 @@ const selectedEditionCache = new Map<string, { expiresAt: number; edition: any |
 // After Open Library fails, skip it briefly so searches go straight to the fallback instead of waiting again.
 const OPEN_LIBRARY_SEARCH_TIMEOUT_MS = 8000;
 const OPEN_LIBRARY_OUTAGE_SKIP_MS = 60 * 1000;
+const SEARCH_CACHE_MS = 10 * 60 * 1000;
+const LANGUAGE_SCAN_BUDGET_MS = 2500;
+// Edition records change rarely; sync reads them fresh, so search can keep them longer.
+const SHARED_EDITION_CACHE_MS = 6 * 60 * 60 * 1000;
+// While skipping, one search every 15 seconds tries Open Library again, so a brief hiccup no
+// longer sends everyone to the fallback for the whole minute.
+const OPEN_LIBRARY_TRIAL_INTERVAL_MS = 15 * 1000;
 let openLibrarySkipUntil = 0;
+let lastOpenLibraryAttemptAt = 0;
 
 function markOpenLibraryUnavailable() {
   openLibrarySkipUntil = Date.now() + OPEN_LIBRARY_OUTAGE_SKIP_MS;
+  lastOpenLibraryAttemptAt = Date.now();
 }
 
-async function fetchOpenLibrarySearch(apiUrl: string) {
-  if (Date.now() < openLibrarySkipUntil) return null;
+function markOpenLibraryAvailable() {
+  openLibrarySkipUntil = 0;
+}
+
+async function fetchOpenLibrarySearch(apiUrl: string, { reportOutage = true, admitted = false } = {}) {
+  if (!admitted && Date.now() < openLibrarySkipUntil) {
+    if (!reportOutage || Date.now() - lastOpenLibraryAttemptAt < OPEN_LIBRARY_TRIAL_INTERVAL_MS) return null;
+    lastOpenLibraryAttemptAt = Date.now();
+  }
+  const markUnavailable = () => { if (reportOutage) markOpenLibraryUnavailable(); };
   const cached = searchResponseCache.get(apiUrl);
   if (cached && cached.expiresAt > Date.now()) {
     // Check the search service itself, not just the homepage, before using cached data.
@@ -60,21 +80,30 @@ async function fetchOpenLibrarySearch(apiUrl: string) {
       const response = await fetch(probeUrl, {
         signal: controller.signal,
         cache: 'no-store',
-        headers: { 'User-Agent': 'my-book-library/0.0.1' },
+        headers: openLibraryHeaders,
       });
       if (!response.ok) {
-        if (response.status >= 500 || response.status === 429) markOpenLibraryUnavailable();
+        if (response.status >= 500 || response.status === 429) markUnavailable();
         return null;
       }
       const data = await response.json();
-      return Array.isArray(data.docs) ? cached.data : null;
+      if (!Array.isArray(data.docs)) return null;
+      markOpenLibraryAvailable();
+      return cached.data;
     } catch {
       // A failed availability check must never serve cached Open Library results.
-      markOpenLibraryUnavailable();
+      markUnavailable();
       return null;
     } finally {
       clearTimeout(timeout);
     }
+  }
+
+  // Another instance may already have this response; it still passes the same live check.
+  const shared = await sharedCacheGet<{ data: any }>(`ol:search:${apiUrl}`);
+  if (shared && Array.isArray(shared.data?.docs)) {
+    searchResponseCache.set(apiUrl, { expiresAt: Date.now() + SEARCH_CACHE_MS, data: shared.data });
+    return fetchOpenLibrarySearch(apiUrl, { reportOutage, admitted: true });
   }
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -85,12 +114,14 @@ async function fetchOpenLibrarySearch(apiUrl: string) {
       const response = await fetch(apiUrl, {
         signal: controller.signal,
         cache: 'no-store',
-        headers: { 'User-Agent': 'my-book-library/0.0.1' },
+        headers: openLibraryHeaders,
       });
       if (response.ok) {
         const data = await response.json();
         if (!Array.isArray(data.docs)) return null;
-        searchResponseCache.set(apiUrl, { expiresAt: Date.now() + 10 * 60 * 1000, data });
+        searchResponseCache.set(apiUrl, { expiresAt: Date.now() + SEARCH_CACHE_MS, data });
+        await sharedCacheSet(`ol:search:${apiUrl}`, { data }, SEARCH_CACHE_MS);
+        markOpenLibraryAvailable();
         return data;
       }
       if (response.status < 500 && response.status !== 429) return null;
@@ -102,7 +133,7 @@ async function fetchOpenLibrarySearch(apiUrl: string) {
     // Retry only quick hiccups; a slow failure means Open Library is down, so don't make the user wait twice.
     if (Date.now() - startedAt > 3000) break;
   }
-  markOpenLibraryUnavailable();
+  markUnavailable();
   return null;
 }
 
@@ -119,7 +150,7 @@ async function fetchSelectedEdition(editionKey: string) {
   try {
     const response = await fetch(`https://openlibrary.org/books/${editionId}.json`, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'my-book-library/0.0.1' },
+      headers: openLibraryHeaders,
     });
     if (response.ok) edition = await response.json();
     else if (response.status !== 404) {
@@ -135,6 +166,55 @@ async function fetchSelectedEdition(editionKey: string) {
   });
   return edition;
 }
+
+// Loads many editions with one Books API request instead of one request per edition, filling the
+// same cache fetchSelectedEdition reads. Open Library rate-limits per client, so a page of 24
+// results costing 24 requests made searches slow and pushed them into timeouts.
+const EDITION_BATCH_SIZE = 50;
+async function prefetchSelectedEditions(editionKeys: string[]) {
+  const wanted = Array.from(new Set(editionKeys
+    .map((key) => key.match(/OL\d+M/i)?.[0].toUpperCase())
+    .filter((id): id is string => Boolean(id))))
+    .filter((id) => {
+      const cached = selectedEditionCache.get(id);
+      return !(cached && cached.expiresAt > Date.now());
+    });
+  const shared = await sharedCacheGetMany<any>(wanted.map((id) => `ol:edition:${id}`));
+  for (const id of wanted) {
+    const edition = shared.get(`ol:edition:${id}`);
+    if (edition) selectedEditionCache.set(id, { expiresAt: Date.now() + 10 * 60 * 1000, edition });
+  }
+  const ids = wanted.filter((id) => !shared.has(`ol:edition:${id}`));
+  const fetched: Array<{ key: string; value: unknown; ttlMs: number }> = [];
+  for (let index = 0; index < ids.length; index += EDITION_BATCH_SIZE) {
+    const batch = ids.slice(index, index + EDITION_BATCH_SIZE);
+    const params = new URLSearchParams({
+      bibkeys: batch.map((id) => `OLID:${id}`).join(','),
+      jscmd: 'details',
+      format: 'json',
+    });
+    const response = await fetch(`https://openlibrary.org/api/books?${params}`, {
+      signal: AbortSignal.timeout(8000),
+      headers: openLibraryHeaders,
+    });
+    if (!response.ok) throw new Error(`Open Library Books API returned ${response.status}`);
+    const data = await response.json();
+    if (!data || typeof data !== 'object') throw new Error('Open Library returned invalid edition details.');
+    for (const id of batch) {
+      const edition = data[`OLID:${id}`]?.details;
+      // Editions missing from the batch fall back to an individual lookup.
+      if (edition?.key === `/books/${id}`) {
+        selectedEditionCache.set(id, { expiresAt: Date.now() + 10 * 60 * 1000, edition });
+        fetched.push({ key: `ol:edition:${id}`, value: edition, ttlMs: SHARED_EDITION_CACHE_MS });
+      }
+    }
+  }
+  await sharedCacheSetMany(fetched);
+}
+
+// The search index names an edition whose cover is the work's cover; preferring it avoids a
+// second lookup for a cover when the first listed edition has none.
+const defaultEditionKey = (doc: any) => doc.cover_edition_key || doc.edition_key?.[0];
 
 async function fetchInternetArchiveFallback({
   query,
@@ -321,9 +401,13 @@ export const GET: APIRoute = async ({ url }) => {
     optionalEditionLookup(() => findSearchMatchingEdition(...args));
 
   const unavailableResponse = async () => {
-    const fallback = await fetchInternetArchiveFallback({
+    const fallbackOptions = {
       query, authorOnly, isIsbnSearch, normalizedIsbn, languages: selectedLanguages, sort, page, limit,
-    });
+    };
+    // Google Books has better metadata and covers; readable-only searches skip it, since
+    // Internet Archive's lending library is what "readable" means here.
+    const fallback = (!readableOnly && await fetchGoogleBooksFallback(fallbackOptions))
+      || await fetchInternetArchiveFallback(fallbackOptions);
     return new Response(
       JSON.stringify(fallback || {
         books: [], totalResults: 0, page, totalPages: 0, searchUnavailable: true,
@@ -341,7 +425,7 @@ export const GET: APIRoute = async ({ url }) => {
       try {
         directResponse = await fetch(`https://openlibrary.org/${directType}/${directId}.json`, {
           signal: controller.signal,
-          headers: { 'User-Agent': 'my-book-library/0.0.1' },
+          headers: openLibraryHeaders,
         });
       } finally {
         clearTimeout(timeout);
@@ -371,7 +455,10 @@ export const GET: APIRoute = async ({ url }) => {
           limit: '1',
         });
         try {
-          const authorResponse = await fetch(`https://openlibrary.org/search.json?${authorParams}`);
+          const authorResponse = await fetch(`https://openlibrary.org/search.json?${authorParams}`, {
+            signal: AbortSignal.timeout(5000),
+            headers: openLibraryHeaders,
+          });
           if (authorResponse.ok) {
             const authorData = await authorResponse.json();
             const authorNames = authorData.docs?.[0]?.author_name;
@@ -446,7 +533,7 @@ export const GET: APIRoute = async ({ url }) => {
           : '';
     const searchParams = new URLSearchParams({
       [searchField]: readableDirectQuery || (isIsbnSearch ? normalizedIsbn : authorKey || (isGeneralQuery ? phraseQuery : structuredQuery)),
-      fields: 'title,subtitle,author_name,author_key,language,first_publish_year,cover_i,isbn,publisher,key,edition_key,edition_count,ratings_average,ratings_count'
+      fields: 'title,subtitle,author_name,author_key,language,first_publish_year,cover_i,isbn,publisher,key,edition_key,cover_edition_key,edition_count,ratings_average,ratings_count'
         + (readableOnly ? ',editions,editions.key,editions.ebook_access,editions.ia' : ''),
       limit: String(hasCompleteResultSet ? 1000 : limit),
       offset: String(hasCompleteResultSet || (useOpenLibrarySort && sort === 'title-desc') ? 0 : offset),
@@ -489,6 +576,14 @@ export const GET: APIRoute = async ({ url }) => {
     if (!data) {
       return unavailableResponse();
     }
+    const firstPageData = data;
+    const languageDiscoveryUrl = `https://openlibrary.org/search.json?${languageSearchParams}`;
+    const languageScanDeadline = Date.now() + LANGUAGE_SCAN_BUDGET_MS;
+    const languageDiscoveryRequest = discoverLanguages
+      ? languageDiscoveryUrl === apiUrl
+        ? Promise.resolve(firstPageData)
+        : fetchOpenLibrarySearch(languageDiscoveryUrl, { reportOutage: false })
+      : Promise.resolve(null);
     if (useOpenLibrarySort && sort === 'title-desc') {
       const reverseCount = Math.max(0, Math.min(limit, (Number(data.numFound) || 0) - offset));
       const reverseOffset = Math.max(0, (Number(data.numFound) || 0) - offset - reverseCount);
@@ -510,7 +605,7 @@ export const GET: APIRoute = async ({ url }) => {
         try {
           const isbnResponse = await fetch(`https://openlibrary.org/isbn/${normalizedIsbn}.json`, {
             signal: isbnController.signal,
-            headers: { 'User-Agent': 'my-book-library/0.0.1' },
+            headers: openLibraryHeaders,
           });
           if (isbnResponse.ok) isbnEdition = await isbnResponse.json();
           else if (isbnResponse.status !== 404) {
@@ -524,7 +619,6 @@ export const GET: APIRoute = async ({ url }) => {
     }
     // Look up editions displaying the searched phrase, including alternate or translated titles.
     const normalizedPhrase = query.trim().toLocaleLowerCase();
-    const topRankedCount = 5;
     const docs = data.docs || [];
     // With the readable filter, Open Library returns the best readable edition matching the
     // search and language; only that edition is used so a non-readable one is never shown.
@@ -537,7 +631,6 @@ export const GET: APIRoute = async ({ url }) => {
       selectedLanguages.find((code) => (doc.language || []).includes(code))
       || languageEditionMatches.get(String(doc.key))?.languages?.[0]?.key?.split('/').pop()
       || language;
-    const fallbackEditionMatches = new Map<string, any>();
     const languageEditionMatches = new Map<string, any>();
     const authorMatchingDocs = authorExact
       ? relevantDocs.filter((doc: any) =>
@@ -546,31 +639,9 @@ export const GET: APIRoute = async ({ url }) => {
           ),
         )
       : relevantDocs;
-    const titleEditionMatches = new Map<string, any>();
-    if (isGeneralQuery && !language && !readableOnly) {
-      const titleCandidates = authorMatchingDocs
-        .map((doc: any) => {
-          const title = String(doc.title || '').toLocaleLowerCase();
-          const subtitle = String(doc.subtitle || '').toLocaleLowerCase();
-          const relevance = title.includes(normalizedPhrase) ? 2 : subtitle.includes(normalizedPhrase) ? 1 : 0;
-          return { doc, relevance };
-        })
-        .filter(({ doc, relevance }: any) => doc.key && relevance > 0)
-        .sort((first: any, second: any) =>
-          (Number(second.doc.edition_count) || 0) - (Number(first.doc.edition_count) || 0) ||
-          second.relevance - first.relevance,
-        )
-        .slice(0, topRankedCount);
-      const editions = await mapEditionLookups(titleCandidates, ({ doc }: any) => {
-        const docKey = String(doc.key);
-        return fallbackEditionMatches.has(docKey)
-          ? fallbackEditionMatches.get(docKey)
-          : findMatchingEdition(docKey.replace(/^\/+/, ''), normalizedPhrase, undefined, 2500, true);
-      });
-      titleCandidates.forEach(({ doc }: any, index: number) => {
-        if (editions[index]) titleEditionMatches.set(String(doc.key), editions[index]);
-      });
-    }
+    // Results show the edition Open Library picks for each work (the one with its cover).
+    // Searching every result's editions for the best title match took up to a dozen extra
+    // requests per search; Browse editions still lists them all when a reader asks.
     if (language && !readableOnly) {
       const untaggedDocs = authorMatchingDocs.filter((doc: any) =>
         (!doc.language || doc.language.length === 0) && doc.key,
@@ -591,23 +662,6 @@ export const GET: APIRoute = async ({ url }) => {
         });
       }
     }
-    const languageDiscoveryUrl = `https://openlibrary.org/search.json?${languageSearchParams}`;
-    const languageDiscoveryData = discoverLanguages
-      ? languageDiscoveryUrl === apiUrl ? data : await fetchOpenLibrarySearch(languageDiscoveryUrl)
-      : null;
-    if (discoverLanguages && !languageDiscoveryData) return unavailableResponse();
-    const languageOptionDocs = languageDiscoveryData?.docs || authorMatchingDocs;
-    const languageOptionMatchingDocs = authorExact
-      ? languageOptionDocs.filter((doc: any) =>
-          (doc.author_name || []).some(
-            (name: string) => name.trim().toLocaleLowerCase() === query.trim().toLocaleLowerCase(),
-          ),
-        )
-      : languageOptionDocs;
-    const languageOptions = Array.from(new Set([
-      ...languageOptionMatchingDocs.flatMap((doc: any) => doc.language || []),
-      ...(languageEditionMatches.size > 0 ? selectedLanguages : []),
-    ])).sort();
     const matchingDocs = language && !readableOnly
       ? authorMatchingDocs.filter((doc: any) =>
           selectedLanguages.some((code) => (doc.language || []).includes(code))
@@ -615,9 +669,7 @@ export const GET: APIRoute = async ({ url }) => {
         )
       : authorMatchingDocs;
     const editionPublicationYear = (doc: any) => {
-      const edition = titleEditionMatches.get(String(doc.key))
-        || fallbackEditionMatches.get(String(doc.key))
-        || languageEditionMatches.get(String(doc.key));
+      const edition = languageEditionMatches.get(String(doc.key));
       const dates = Array.isArray(edition?.publish_date)
         ? edition.publish_date
         : [edition?.publish_date];
@@ -670,19 +722,19 @@ export const GET: APIRoute = async ({ url }) => {
             || editionLookupDocs.length === 1
           ) ? isbnEdition : null,
         )
-      : isGeneralQuery || language
+      : language
       ? await mapEditionLookups(
-          editionLookupDocs, (doc: any) => {
-            if (!doc.key) return null;
-            const docKey = String(doc.key);
-            if (language) {
-              return findMatchingEdition(docKey.replace(/^\/+/, ''), normalizedPhrase, docLanguage(doc), 2500, true);
-            }
-            return fallbackEditionMatches.get(docKey) || titleEditionMatches.get(docKey) || null;
-          },
+          editionLookupDocs, (doc: any) => doc.key
+            ? findMatchingEdition(String(doc.key).replace(/^\/+/, ''), normalizedPhrase, docLanguage(doc), 2500, true)
+            : null,
         )
       : pageDocs.map(() => null);
       const editionDetailsDocs = includeAllResults ? pageDocs.slice(0, limit) : pageDocs;
+      await optionalEditionLookup(() => prefetchSelectedEditions(editionDetailsDocs.map((doc: any, index: number) => {
+        if (readableOnly) return String(readableEditionOf(doc)?.key || '');
+        if (matchedEditions[index]) return '';
+        return !isIsbnSearch && !language ? String(defaultEditionKey(doc) || '') : '';
+      })));
       const selectedEditions = await mapEditionLookups(editionDetailsDocs, async (doc: any, index: number) => {
         if (readableOnly) {
           const readableEdition = readableEditionOf(doc);
@@ -691,14 +743,15 @@ export const GET: APIRoute = async ({ url }) => {
         }
         const matchedEdition = matchedEditions[index];
         let edition = matchedEdition;
-        const editionKey = matchedEdition?.key || (!isIsbnSearch && !language ? doc.edition_key?.[0] : '');
+        const editionKey = matchedEdition?.key || (!isIsbnSearch && !language ? defaultEditionKey(doc) : '');
         if (!edition && editionKey) {
           edition = await optionalEditionLookup(() => fetchSelectedEdition(String(editionKey)));
         }
 
         const hasCover = Array.isArray(edition?.covers)
           && edition.covers.some((coverId: any) => Number(coverId) > 0);
-        if (!hasCover && doc.key) {
+        // Without a language, a missing edition cover falls back to the work cover below.
+        if (!hasCover && doc.key && language) {
           const coverEdition = await findMatchingEdition(
             String(doc.key).replace(/^\/+/, ''),
             normalizedPhrase,
@@ -713,13 +766,34 @@ export const GET: APIRoute = async ({ url }) => {
         return edition;
       });
 
+    // The language scan reads up to 1,000 rows and can take over ten seconds when Open Library is
+    // busy. It only fills the language menu, so results never wait on it for long: past the
+    // budget the menu uses the languages of the results shown, and the scan finishes in the
+    // background to fill the cache for the next page. It runs alongside the edition lookups above.
+    const languageDiscoveryData = await Promise.race([
+      languageDiscoveryRequest,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), Math.max(0, languageScanDeadline - Date.now()))),
+    ]);
+    // If the wider language scan fails, language options come from the results shown.
+    const languageOptionDocs = languageDiscoveryData?.docs || authorMatchingDocs;
+    const languageOptionMatchingDocs = authorExact
+      ? languageOptionDocs.filter((doc: any) =>
+          (doc.author_name || []).some(
+            (name: string) => name.trim().toLocaleLowerCase() === query.trim().toLocaleLowerCase(),
+          ),
+        )
+      : languageOptionDocs;
+    const languageOptions = Array.from(new Set([
+      ...languageOptionMatchingDocs.flatMap((doc: any) => doc.language || []),
+      ...(languageEditionMatches.size > 0 ? selectedLanguages : []),
+    ])).sort();
     if (editionLookupFailed && !await fetchOpenLibrarySearch(apiUrl)) {
       return unavailableResponse();
     }
 
     const formattedBooks = pageDocs.map((doc: any, index: number) => {
         const edition = selectedEditions[index] || matchedEditions[index] || (readableOnly ? readableEditionOf(doc) : null);
-      const fallbackEditionKey = !readableOnly && !isIsbnSearch && !language ? doc.edition_key?.[0] : '';
+      const fallbackEditionKey = !readableOnly && !isIsbnSearch && !language ? defaultEditionKey(doc) : '';
       const readableCover = readableOnly && edition?.ia
         ? `https://archive.org/services/img/${encodeURIComponent(String(edition.ia).split(',')[0])}`
         : null;
@@ -738,7 +812,9 @@ export const GET: APIRoute = async ({ url }) => {
           || (language && edition ? docLanguage(doc) : null),
         editionHeroImage: edition?.covers?.[0]
           ? `https://covers.openlibrary.org/b/id/${edition.covers[0]}-M.jpg`
-          : selectedEditionId
+          // A loaded edition record (it lists its works) without covers has none; only ask the
+          // cover service when the record could not be read.
+          : selectedEditionId && !Array.isArray(edition?.works)
             ? `https://covers.openlibrary.org/b/olid/${selectedEditionId}-M.jpg?default=false`
             : null,
         title: edition?.title || doc.title,

@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { SHELF_IDS, clearSession, getSession, updateOpenLibraryShelf } from '../../lib/openlibrary-session';
+import { SHELF_IDS, clearSession, getSession, updateOpenLibraryShelf } from '../../lib/openlibrary-session.ts';
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {

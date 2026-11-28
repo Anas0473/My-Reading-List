@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8')
+  + readFileSync(new URL('../src/scripts/library-page.ts', import.meta.url), 'utf8');
 test('import guidance is concise with optional details collapsed by default', () => {
   const dialog = page.slice(page.indexOf('<dialog id="open-library-import-dialog"'), page.indexOf('    <script>', page.indexOf('<dialog id="open-library-import-dialog"')));
   assert.match(dialog, /One-time copy, not ongoing sync/);
@@ -13,8 +14,8 @@ test('import guidance is concise with optional details collapsed by default', ()
   assert.match(dialog, /Later changes or deletions on Open Library aren't copied here/);
   assert.doesNotMatch(dialog, /<details[^>]*\bopen\b|class="open-library-account-note"/);
 });
-const start = page.indexOf('      importForm.addEventListener("submit"');
-const end = page.indexOf('      openLibraryBackButton.addEventListener', start);
+const start = page.indexOf('importForm.addEventListener("submit"');
+const end = page.indexOf('openLibraryBackButton.addEventListener', start);
 assert.ok(start >= 0 && end > start);
 const source = ts.transpile(page.slice(start, end), { target: ts.ScriptTarget.ES2022 });
 
@@ -134,8 +135,8 @@ test('imports are locked while pending and duplicate submits do not start anothe
   assert.equal(context.importSubmit.disabled, false);
 });
 
-const controlsStart = page.indexOf('      const importDialog =');
-const controlsEnd = page.indexOf('      importForm.addEventListener("submit"', controlsStart);
+const controlsStart = page.indexOf('const importDialog =');
+const controlsEnd = page.indexOf('importForm.addEventListener("submit"', controlsStart);
 const controlsSource = ts.transpile(page.slice(controlsStart, controlsEnd), { target: ts.ScriptTarget.ES2022 });
 
 function setupControls() {

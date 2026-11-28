@@ -8,7 +8,7 @@ const SESSION_COOKIE = 'library_session';
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
 let schemaReady: Promise<void> | undefined;
 
-function connectionString() {
+export function connectionString() {
   return process.env.STORAGE_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL
     || import.meta.env?.STORAGE_URL || import.meta.env?.DATABASE_URL || import.meta.env?.POSTGRES_URL;
 }

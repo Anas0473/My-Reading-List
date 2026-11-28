@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { openLibraryCoverUrl } from '../../../lib/cover-url';
+import { openLibraryCoverUrl } from '../../../lib/cover-url.ts';
 
 const maxCoverBytes = 5 * 1024 * 1024;
 

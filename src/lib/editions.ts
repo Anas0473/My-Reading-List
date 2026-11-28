@@ -1,4 +1,5 @@
 import { readOpenLibrary } from './openlibrary-read.ts';
+import { openLibraryHeaders } from './openlibrary-agent.ts';
 
 // Finds the best matching edition, preferring editions with covers and then newer dates.
 export async function findMatchingEdition(
@@ -15,7 +16,7 @@ export async function findMatchingEdition(
       fields: 'key,title,subtitle,publish_date,publishers,isbn_10,isbn_13,covers,languages',
     });
     const url = `https://openlibrary.org/${workKey}/editions.json?${params}`;
-    const headers = { 'User-Agent': 'my-book-library/0.0.1' };
+    const headers = openLibraryHeaders;
     const { response, data } = requireAvailable
       ? await readOpenLibrary(url, { timeoutMs, headers }, (response) => response.json())
       : await (async () => {

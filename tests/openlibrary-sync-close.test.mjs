@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
-const start = page.indexOf('      let openLibrarySyncCloseTimer =');
-const end = page.indexOf('      updateOpenLibrarySyncLabel();', start);
+const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8')
+  + readFileSync(new URL('../src/scripts/library-page.ts', import.meta.url), 'utf8');
+const start = page.indexOf('let openLibrarySyncCloseTimer =');
+const end = page.indexOf('updateOpenLibrarySyncLabel();', start);
 assert.ok(start >= 0 && end > start);
 
 function setup(message = 'Up to date.') {
@@ -90,8 +91,8 @@ test('a new sync or changed message prevents a pending auto-close', async () => 
 });
 
 test('sign-in waits for its sync before scheduling the same success-only auto-close', async () => {
-  const loginStart = page.indexOf('      async function logInToOpenLibrary()');
-  const loginEnd = page.indexOf('      async function logOutOfOpenLibrary()', loginStart);
+  const loginStart = page.indexOf('async function logInToOpenLibrary()');
+  const loginEnd = page.indexOf('async function logOutOfOpenLibrary()', loginStart);
   const login = page.slice(loginStart, loginEnd);
   assert.match(login, /await syncOpenLibrary\(data\.username, \{ confirmed: true, sendLocalOnlyBooks: true \}\);\s*closeOpenLibrarySyncAfterSuccess\(\);/);
   for (const message of ['Up to date.', 'Could not sync Open Library.', 'Older synced books were kept.']) {

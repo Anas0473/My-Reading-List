@@ -1,0 +1,193 @@
+/*
+ * Motion and loading polish, layered on the existing styles.
+ * Everything here is decorative: it is switched off for prefers-reduced-motion, and the page
+ * works the same without it.
+ */
+
+:root {
+  /* Keep phone browsers from enlarging text on their own, so sizes match the design. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-fast: 150ms;
+  --motion-medium: 260ms;
+}
+
+/* Smooth state changes on controls instead of instant jumps. Component rules that set their own
+   transition (for example the toggle switches) keep it, since they are more specific. */
+button,
+a,
+input,
+select,
+textarea,
+summary {
+  transition:
+    background-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease,
+    opacity var(--motion-fast) ease;
+}
+
+/* Result cards rise in as they arrive, a few at a time. */
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.results-grid > .search-card {
+  animation: card-in var(--motion-medium) var(--ease-out) both;
+}
+.results-grid > .search-card:nth-child(2) { animation-delay: 20ms; }
+.results-grid > .search-card:nth-child(3) { animation-delay: 40ms; }
+.results-grid > .search-card:nth-child(4) { animation-delay: 60ms; }
+.results-grid > .search-card:nth-child(5) { animation-delay: 80ms; }
+.results-grid > .search-card:nth-child(6) { animation-delay: 100ms; }
+.results-grid > .search-card:nth-child(7) { animation-delay: 120ms; }
+.results-grid > .search-card:nth-child(n + 8) { animation-delay: 140ms; }
+
+/* Covers fade in once loaded instead of popping in. The script marks loaded and failed images;
+   without it (class absent on <html>) covers show immediately as before. */
+.cover-fade .search-card img,
+.cover-fade .card .cover-img {
+  opacity: 0;
+  transition:
+    opacity var(--motion-medium) ease,
+    transform var(--motion-medium) var(--ease-out),
+    box-shadow var(--motion-medium) var(--ease-out);
+}
+.cover-fade .search-card img[data-loaded],
+.cover-fade .card .cover-img[data-loaded] {
+  opacity: 1;
+}
+
+/* A gentle lift on hover, only where hovering exists. */
+@media (hover: hover) and (pointer: fine) {
+  .search-card img,
+  .card .cover-img {
+    transition:
+      opacity var(--motion-medium) ease,
+      transform var(--motion-medium) var(--ease-out),
+      box-shadow var(--motion-medium) var(--ease-out);
+  }
+  .search-card:hover img,
+  .card:hover .cover-img {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.7);
+  }
+}
+
+/* Skeleton cards while results load. */
+@keyframes skeleton-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+  animation: card-in var(--motion-medium) var(--ease-out) both;
+}
+.skeleton-card > span {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(
+    100deg,
+    var(--fill) 30%,
+    var(--fill-strong) 50%,
+    var(--fill) 70%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+.skeleton-card .skeleton-cover { aspect-ratio: 2 / 3; margin-bottom: 0.3rem; }
+.skeleton-card .skeleton-line { height: 0.8rem; }
+.skeleton-card .skeleton-line.short { width: 60%; }
+
+/* Dialogs and their backdrops fade in rather than snapping open. */
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+dialog[open] {
+  animation: dialog-in var(--motion-medium) var(--ease-out);
+}
+dialog[open]::backdrop {
+  animation: backdrop-in var(--motion-medium) ease;
+}
+
+/* Undo notifications slide up into place. */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.shelf-undo-toast {
+  animation: toast-in var(--motion-medium) var(--ease-out);
+}
+
+/* Segmented tabs ease between states. */
+.discovery-tabs button,
+.trending-tabs button {
+  transition:
+    background-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease;
+}
+.discovery-tabs button[aria-pressed="true"],
+.trending-tabs button[aria-pressed="true"] {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  dialog::backdrop {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+  .search-card:hover img,
+  .card:hover .cover-img {
+    transform: none;
+  }
+}
+
+/* Text for screen readers only, such as the loading status behind skeleton cards. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* On phones results are rows (small cover beside text), so skeletons match that shape. */
+@media (max-width: 700px) {
+  .skeleton-card {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 1rem;
+    padding: 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .skeleton-card .skeleton-cover {
+    grid-row: 1 / span 3;
+    width: 72px;
+    margin: 0;
+  }
+  .skeleton-card .skeleton-line { align-self: start; }
+}

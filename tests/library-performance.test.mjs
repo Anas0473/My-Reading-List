@@ -5,7 +5,8 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { normalizeSearchText } from '../src/lib/search-text.ts';
 
-const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8')
+  + readFileSync(new URL('../src/scripts/library-page.ts', import.meta.url), 'utf8');
 const transpile = (source) => ts.transpile(source, { target: ts.ScriptTarget.ES2022 });
 
 function filterHarness(count = 1282) {
@@ -64,10 +65,10 @@ function filterHarness(count = 1282) {
       createDocumentFragment: () => ({ cards: [], appendChild(card) { this.cards.push(card); } }),
     },
   });
-  const stateStart = page.indexOf('        let readabilityStatus:');
-  const stateEnd = page.indexOf('        if (!searchInput', stateStart);
-  const updateStart = page.indexOf('        function updatePanel()', stateEnd);
-  const updateEnd = page.indexOf('        async function loadMissingEditionLanguages()', updateStart);
+  const stateStart = page.indexOf('  let readabilityStatus:');
+  const stateEnd = page.indexOf('  if (!searchInput', stateStart);
+  const updateStart = page.indexOf('  function updatePanel()', stateEnd);
+  const updateEnd = page.indexOf('  async function loadMissingEditionLanguages()', updateStart);
   assert.ok(stateStart > 0 && stateEnd > stateStart && updateStart > stateEnd && updateEnd > updateStart);
   vm.runInContext(transpile(page.slice(stateStart, stateEnd) + page.slice(updateStart, updateEnd)), context);
   return {
@@ -199,8 +200,8 @@ test('language and readability filters still combine with text and reset on an e
 });
 
 test('library rebuild scans content cards once and appends once per shelf', () => {
-  const start = page.indexOf('      function appendLibraryCards()');
-  const end = page.indexOf('      appendLibraryCards();', start);
+  const start = page.indexOf('function appendLibraryCards()');
+  const end = page.indexOf('appendLibraryCards();', start);
   assert.ok(start > 0 && end > start);
   let scans = 0;
   let appends = 0;
@@ -229,8 +230,8 @@ test('library rebuild scans content cards once and appends once per shelf', () =
 });
 
 test('a shared content-card snapshot removes and counts a duplicate only once', () => {
-  const start = page.indexOf('      function removeMatchingContentBooks(');
-  const end = page.indexOf('      function createShelfControl(', start);
+  const start = page.indexOf('function removeMatchingContentBooks(');
+  const end = page.indexOf('function createShelfControl(', start);
   const counts = new Map([['plan-to-read', 2]]);
   const card = {
     dataset: { title: 'Book', status: 'Plan to Read' },

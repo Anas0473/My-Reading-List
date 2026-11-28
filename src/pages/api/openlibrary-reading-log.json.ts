@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { findMatchingEdition } from '../../lib/editions.ts';
 import { getSession, sessionHeaders } from '../../lib/openlibrary-session.ts';
 import { OpenLibraryReadTimeoutError, readOpenLibrary } from '../../lib/openlibrary-read.ts';
+import { openLibraryHeaders } from '../../lib/openlibrary-agent.ts';
 
 const shelves = [
   { id: 'want-to-read', status: 'Plan to Read' },
@@ -38,7 +39,7 @@ export const GET: APIRoute = async ({ url, cookies }) => {
   const session = url.searchParams.get('public') === '1' ? null : getSession(cookies);
   const requestHeaders = session?.username.toLowerCase() === username.toLowerCase()
     ? sessionHeaders(session.session)
-    : { 'User-Agent': 'my-book-library/0.0.1' };
+    : openLibraryHeaders;
 
   const books = new Map<string, any>();
   const incompleteShelves: Array<{ status: string }> = [];
@@ -161,7 +162,7 @@ export const GET: APIRoute = async ({ url, cookies }) => {
       const { response, data } = await readOpenLibrary(`https://openlibrary.org/api/books?${params}`, {
         timeoutMs: 20000,
         cache: 'no-store',
-        headers: { 'User-Agent': 'my-book-library/0.0.1' },
+        headers: openLibraryHeaders,
       }, (response) => response.json());
       if (!response.ok) {
         throw new Error(`Open Library edition lookup returned ${response.status}`);

@@ -2,7 +2,7 @@ import type { AstroCookies } from 'astro';
 
 export const OPEN_LIBRARY_SESSION_COOKIE = 'ol_session';
 const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
-const USER_AGENT = 'my-book-library/0.0.1';
+import { OPEN_LIBRARY_USER_AGENT as USER_AGENT } from './openlibrary-agent.ts';
 
 export const SHELF_IDS: Record<string, number> = {
   'Plan to Read': 1,

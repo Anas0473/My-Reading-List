@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { mixBySubject, weightedSubjects } from '../../lib/recommendation-mix.ts';
 import { findReadableWorks } from '../../lib/readable-editions.ts';
+import { openLibraryHeaders } from '../../lib/openlibrary-agent.ts';
 
 const CACHE_MS = 30 * 60 * 1000;
 const MAX_SEEDS = 30;
@@ -53,7 +54,7 @@ async function fetchOpenLibrary(path: string) {
   try {
     const response = await fetch(`https://openlibrary.org${path}`, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'my-book-library/0.0.1' },
+      headers: openLibraryHeaders,
     });
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`Open Library responded with ${response.status}`);

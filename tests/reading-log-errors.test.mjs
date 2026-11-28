@@ -32,6 +32,7 @@ test('numeric publication years without edition dates produce importable books',
       };
       if (name.endsWith('openlibrary-session')) return { getSession: () => null };
       if (name.endsWith('editions')) return {};
+      if (name.endsWith('openlibrary-agent')) return { openLibraryHeaders: {} };
       throw new Error(`Unexpected module: ${name}`);
     },
   });
@@ -61,6 +62,7 @@ for (const status of [401, 403, 404, 503]) {
         };
         if (name.endsWith('openlibrary-session')) return { getSession: () => null };
         if (name.endsWith('editions')) return {};
+        if (name.endsWith('openlibrary-agent')) return { openLibraryHeaders: {} };
         throw new Error(`Unexpected module: ${name}`);
       },
     });

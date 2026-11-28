@@ -2,6 +2,8 @@ import type { APIRoute } from 'astro';
 import { MAX_PAGE_SIZE } from '../../lib/responsive-page-size.ts';
 import { mapDiscoveryBook as mapTrendingWork } from '../../lib/discovery-book.ts';
 import { findReadableWorks } from '../../lib/readable-editions.ts';
+import { openLibraryHeaders } from '../../lib/openlibrary-agent.ts';
+import { sharedCacheGet, sharedCacheSet } from '../../lib/shared-cache.ts';
 export { mapTrendingWork };
 
 export const TRENDING_PERIODS = ['daily', 'weekly', 'monthly'] as const;
@@ -39,13 +41,18 @@ const TRENDING_FIELDS = [
 async function fetchTrending(period: TrendingPeriod) {
   const cached = trendingCache.get(period);
   if (cached && cached.expiresAt > Date.now()) return cached.books;
+  const shared = await sharedCacheGet<any[]>(`ol:trending:${period}`);
+  if (Array.isArray(shared)) {
+    trendingCache.set(period, { expiresAt: Date.now() + CACHE_MS, books: shared });
+    return shared;
+  }
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
     const response = await fetch(
       `https://openlibrary.org/trending/${period}.json?limit=${UPSTREAM_LIMIT}&fields=${TRENDING_FIELDS}`,
-      { signal: controller.signal, headers: { 'User-Agent': 'my-book-library/0.0.1' } },
+      { signal: controller.signal, headers: openLibraryHeaders },
     );
     if (!response.ok) throw new Error(`Open Library responded with ${response.status}`);
     const data = await response.json();
@@ -53,6 +60,7 @@ async function fetchTrending(period: TrendingPeriod) {
       .filter((work: any) => work?.key && work?.title)
       .map(mapTrendingWork);
     trendingCache.set(period, { expiresAt: Date.now() + CACHE_MS, books });
+    await sharedCacheSet(`ol:trending:${period}`, books, CACHE_MS);
     return books;
   } finally {
     clearTimeout(timeout);
@@ -64,6 +72,11 @@ async function fetchTrending(period: TrendingPeriod) {
 async function fetchReadableTrending(period: TrendingPeriod) {
   const cached = readableTrendingCache.get(period);
   if (cached && cached.expiresAt > Date.now()) return cached.books;
+  const shared = await sharedCacheGet<any[]>(`ol:trending-readable:${period}`);
+  if (Array.isArray(shared)) {
+    readableTrendingCache.set(period, { expiresAt: Date.now() + CACHE_MS, books: shared });
+    return shared;
+  }
 
   const trending = await sharedTrending(period, false);
   const workKeys: string[] = trending
@@ -75,6 +88,7 @@ async function fetchReadableTrending(period: TrendingPeriod) {
     .filter((key) => readableWorks.has(key))
     .map((key) => mapTrendingWork(readableWorks.get(key)));
   readableTrendingCache.set(period, { expiresAt: Date.now() + CACHE_MS, books });
+  await sharedCacheSet(`ol:trending-readable:${period}`, books, CACHE_MS);
   return books;
 }
 

@@ -3,9 +3,13 @@ import { BOOK_STACKS } from '../../lib/book-stacks.ts';
 import { readOpenLibrary } from '../../lib/openlibrary-read.ts';
 import { READABLE_FILTER, READABLE_WORK_FIELDS } from '../../lib/readable-editions.ts';
 import { mapDiscoveryBook } from '../../lib/discovery-book.ts';
+import { openLibraryHeaders } from '../../lib/openlibrary-agent.ts';
+import { sharedCacheGet, sharedCacheSet } from '../../lib/shared-cache.ts';
 
 const pageSize = 24;
 const cacheMs = 5 * 60 * 1000;
+// Subject lists ordered by edition count change slowly, so instances share them for longer.
+const sharedCacheMs = 60 * 60 * 1000;
 interface StackPage {
   books: ReturnType<typeof mapDiscoveryBook>[];
   hasMore: boolean;
@@ -20,6 +24,11 @@ async function loadStack(subject: string, page: number, readable: boolean) {
   const running = pending.get(key);
   if (running) return running;
   const request = (async () => {
+    const shared = await sharedCacheGet<StackPage>(`ol:stack:${key}`);
+    if (shared && Array.isArray(shared.books)) {
+      cache.set(key, { expiresAt: Date.now() + cacheMs, data: shared });
+      return shared;
+    }
     const params = new URLSearchParams({
       q: `subject:${subject}${readable ? ` AND ${READABLE_FILTER}` : ''}`,
       fields: READABLE_WORK_FIELDS,
@@ -29,7 +38,7 @@ async function loadStack(subject: string, page: number, readable: boolean) {
     });
     const { response, data } = await readOpenLibrary(`https://openlibrary.org/search.json?${params}`, {
       timeoutMs: 10000,
-      headers: { 'User-Agent': 'my-book-library/0.0.1' },
+      headers: openLibraryHeaders,
     }, (response) => response.json());
     if (!response.ok) throw new Error(`Open Library returned ${response.status}`);
     if (!data || !Array.isArray(data.docs) || !Number.isSafeInteger(data.numFound) || data.numFound < 0) {
@@ -42,6 +51,7 @@ async function loadStack(subject: string, page: number, readable: boolean) {
     };
     if (cache.size >= 100) cache.delete(cache.keys().next().value!);
     cache.set(key, { expiresAt: Date.now() + cacheMs, data: result });
+    await sharedCacheSet(`ol:stack:${key}`, result, sharedCacheMs);
     return result;
   })();
   pending.set(key, request);

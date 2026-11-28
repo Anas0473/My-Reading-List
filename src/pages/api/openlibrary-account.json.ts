@@ -1,12 +1,12 @@
 import type { APIRoute } from 'astro';
-import { clearCloudSession, cloudConfigured, cloudLibraryOwner, createCloudSession } from '../../lib/cloud-store';
-import { websiteCloudOwner } from '../../lib/website-auth';
+import { clearCloudSession, cloudConfigured, cloudLibraryOwner, createCloudSession } from '../../lib/cloud-store.ts';
+import { websiteCloudOwner } from '../../lib/website-auth.ts';
 import {
   clearSession,
   getSession,
   loginToOpenLibrary,
   setSession,
-} from '../../lib/openlibrary-session';
+} from '../../lib/openlibrary-session.ts';
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {

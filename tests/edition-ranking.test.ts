@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GET } from '../src/pages/api/book-editions.json';
+import { GET } from '../src/pages/api/book-editions.json.ts';
 
 const entries = Array.from({ length: 4200 }, (_, index) => ({
   key: `/books/OL${index + 1}M`,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pageForNewSize, pageSizeForColumns } from '../src/lib/responsive-page-size';
+import { pageForNewSize, pageSizeForColumns } from '../src/lib/responsive-page-size.ts';
 
 test('wide layouts show two rows and narrower layouts show three', () => {
   assert.equal(pageSizeForColumns(9), 18);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { diffShelves, isLocalOnlyEdition, mergePendingChanges, shelfSnapshot } from '../src/lib/openlibrary-push';
-import { usernameFromSession } from '../src/lib/openlibrary-session';
+import { diffShelves, isLocalOnlyEdition, mergePendingChanges, shelfSnapshot } from '../src/lib/openlibrary-push.ts';
+import { usernameFromSession } from '../src/lib/openlibrary-session.ts';
 
 const book = (overrides: Record<string, unknown> = {}) => ({
   title: 'Dune',

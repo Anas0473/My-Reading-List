@@ -4,9 +4,10 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
-const start = page.indexOf('      function setOpenLibrarySyncLocked(');
-const end = page.indexOf('      let openLibrarySyncCloseTimer =', start);
+const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8')
+  + readFileSync(new URL('../src/scripts/library-page.ts', import.meta.url), 'utf8');
+const start = page.indexOf('function setOpenLibrarySyncLocked(');
+const end = page.indexOf('let openLibrarySyncCloseTimer =', start);
 assert.ok(start >= 0 && end > start);
 const script = ts.transpile(page.slice(start, end), { target: ts.ScriptTarget.ES2022 });
 
@@ -57,8 +58,8 @@ test('sync lock blocks every dismissal route and never unlocks on a timer', () =
   assert.equal(dialog.open, false);
 });
 
-const syncStart = page.indexOf('      function syncOpenLibrary(');
-const syncEnd = page.indexOf('      // The last synced Open Library name', syncStart);
+const syncStart = page.indexOf('function syncOpenLibrary(');
+const syncEnd = page.indexOf('// The last synced Open Library name', syncStart);
 const syncScript = ts.transpile(page.slice(syncStart, syncEnd), { target: ts.ScriptTarget.ES2022 });
 
 for (const quiet of [false, true]) {
@@ -88,7 +89,7 @@ for (const quiet of [false, true]) {
 }
 
 test('startup sync is always background, including Open Library-only accounts', () => {
-  const startup = page.slice(page.indexOf('          const startupUser ='), page.indexOf('      keepTypingFocus();'));
+  const startup = page.slice(page.indexOf('    const startupUser ='), page.indexOf('keepTypingFocus();'));
   assert.match(startup, /syncOpenLibrary\(startupUser, \{ quiet: true \}\)/);
   assert.doesNotMatch(startup, /showModal|quiet: accountDialog/);
 });

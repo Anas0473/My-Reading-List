@@ -80,9 +80,10 @@ test('switching accounts during verification prevents reconnecting the old accou
   await assert.rejects(reconnect(clerk, redirectUrl, () => {}), /account changed/);
 });
 
-const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
-const start = page.indexOf('      async function openAccountDialog()');
-const end = page.indexOf('      type OpenLibrarySyncOptions', start);
+const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8')
+  + readFileSync(new URL('../src/scripts/library-page.ts', import.meta.url), 'utf8');
+const start = page.indexOf('async function openAccountDialog()');
+const end = page.indexOf('type OpenLibrarySyncOptions', start);
 assert.ok(start >= 0 && end > start);
 const routing = ts.transpile(page.slice(start, end), { target: ts.ScriptTarget.ES2022 });
 
@@ -107,8 +108,8 @@ test('desktop and mobile share direct reconnect routing instead of account menus
   assert.match(page, /mobileAccountButton\.addEventListener\("click", openAccountDialog\)/);
 });
 
-const reconnectStart = page.indexOf('      async function startGoogleReconnect()');
-const reconnectEnd = page.indexOf('      async function openAccountDialog()', reconnectStart);
+const reconnectStart = page.indexOf('async function startGoogleReconnect()');
+const reconnectEnd = page.indexOf('async function openAccountDialog()', reconnectStart);
 const uiScript = ts.transpile(page.slice(reconnectStart, reconnectEnd), { target: ts.ScriptTarget.ES2022 });
 
 function setupUI(reconnectGoogle) {

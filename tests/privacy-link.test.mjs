@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const component = readFileSync(new URL('../src/components/PrivacyLink.astro', import.meta.url), 'utf8');
-const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8')
+  + readFileSync(new URL('../src/scripts/library-page.ts', import.meta.url), 'utf8');
 const account = readFileSync(new URL('../src/components/WebsiteAccount.astro', import.meta.url), 'utf8');
 
 test('privacy is directly available outside authentication dialogs on desktop and mobile', () => {

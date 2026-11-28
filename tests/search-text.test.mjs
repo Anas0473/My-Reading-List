@@ -5,15 +5,16 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { normalizeSearchText } from '../src/lib/search-text.ts';
 
-const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
-const queryStart = page.indexOf('          const queryTerms =');
-const queryEnd = page.indexOf('          const sortVal =', queryStart);
+const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8')
+  + readFileSync(new URL('../src/scripts/library-page.ts', import.meta.url), 'utf8');
+const queryStart = page.indexOf('    const queryTerms =');
+const queryEnd = page.indexOf('    const sortVal =', queryStart);
 assert.ok(queryStart >= 0 && queryEnd > queryStart);
-const matchStart = page.indexOf('            const searchableFields =', queryEnd);
-const matchEnd = page.indexOf('            textMatches.set(', matchStart);
+const matchStart = page.indexOf('      const searchableFields =', queryEnd);
+const matchEnd = page.indexOf('      textMatches.set(', matchStart);
 assert.ok(matchStart > queryEnd && matchEnd > matchStart);
-const cacheStart = page.indexOf('        const searchFieldsCache =');
-const cacheEnd = page.indexOf('        if (!searchInput', cacheStart);
+const cacheStart = page.indexOf('  const searchFieldsCache =');
+const cacheEnd = page.indexOf('  if (!searchInput', cacheStart);
 const script = ts.transpile(
   `${page.slice(cacheStart, cacheEnd)}\n${page.slice(queryStart, queryEnd)}\n${page.slice(matchStart, matchEnd)}\nresult = matchesText;`,
   { target: ts.ScriptTarget.ES2022 },

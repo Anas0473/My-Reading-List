@@ -3,10 +3,11 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8')
+  + readFileSync(new URL('../src/scripts/library-page.ts', import.meta.url), 'utf8');
 const account = readFileSync(new URL('../src/components/WebsiteAccount.astro', import.meta.url), 'utf8');
-const start = page.indexOf('        profile.addEventListener("click"');
-const end = page.indexOf('        signOut.addEventListener', start);
+const start = page.indexOf('  profile.addEventListener("click"');
+const end = page.indexOf('  signOut.addEventListener', start);
 assert.ok(start >= 0 && end > start);
 
 function setup(clerk) {

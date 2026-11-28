@@ -4,9 +4,10 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
-const start = page.indexOf('      type ShelfUndoAction =');
-const end = page.indexOf('      window.addEventListener("library:book-removed"', start);
+const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8')
+  + readFileSync(new URL('../src/scripts/library-page.ts', import.meta.url), 'utf8');
+const start = page.indexOf('type ShelfUndoAction =');
+const end = page.indexOf('window.addEventListener("library:book-removed"', start);
 assert.ok(start >= 0 && end > start);
 const script = ts.transpile(page.slice(start, end), { target: ts.ScriptTarget.ES2022 });
 

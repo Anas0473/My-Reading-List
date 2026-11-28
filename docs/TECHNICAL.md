@@ -340,26 +340,83 @@ search widens to terms across title, subtitle and author, allowing a partial
 final term. Both paths retain the selected sort, filters and server pagination;
 phrase matches are not mixed with unrelated broad results.
 
-Search uses Open Library first, then Internet Archive's cataloged books when Open Library is unavailable. No API key is required for the Internet Archive fallback.
+Search uses Open Library first. When Open Library is unavailable it falls back to
+Google Books (if `GOOGLE_BOOKS_API_KEY` is set), then to Internet Archive's cataloged
+books. Readable-only searches skip Google Books: Internet Archive's lending library is
+what "readable" means here. Internet Archive needs no key.
+
+Google Books requires an API key: unauthenticated requests have a daily quota of zero.
+Create one in the Google Cloud console (APIs & Services, enable "Books API", then
+Credentials, API key; restrict it to the Books API) and set it privately:
+
+```sh
+GOOGLE_BOOKS_API_KEY=<key>
+```
+
+The free quota is about 1,000 requests a day per key, so Google Books results are cached
+for a day in the shared cache (below). Pages larger than 40 results take two requests.
+Google uses two-letter language codes; one selected language is sent to Google and any
+others are filtered on the server.
 
 Open Library search results are cached for 10 minutes. Before serving a cached
 result, a live search-service check requests just one record's key, with a
 five-second timeout. A failed check never serves the cached results. If
-search fails, a warning is shown and results come
-only from Internet Archive (saved Open Library matches are not mixed in).
-Edition enrichment uses at most three concurrent lookups and caches successful
-matches for 10 minutes. If an edition lookup is rate limited or times out, search
-availability is checked again before declaring an outage. A working search keeps
-its Open Library results and available work covers.
-Books without cover data do not, by themselves, indicate an outage.
+search fails, a warning is shown and results come only from a fallback provider
+(saved Open Library matches are not mixed in). After a failure, that server instance
+sends searches straight to the fallback for up to a minute, but lets one search try
+Open Library every 15 seconds; a successful try ends the outage at once.
 
-Fallback results link to their source and do not support the Open Library edition picker. Internet Archive's catalog is narrower than Open Library, so fallback result totals may differ.
+Each result shows the edition Open Library's index pairs with the work's cover
+(`cover_edition_key`, else the first listed edition). Edition details for a page of
+results are read with one Books API request (up to 50 editions) instead of one request
+per book, and editions known to have no cover fall back to the work cover without
+another lookup. Search no longer looks through every result's editions for the best
+title match; Browse editions still lists them all on request. Language-filtered
+searches still look up an edition in the chosen language for each result.
 
+The language menu comes from a wider scan of up to 1,000 matching works. It runs
+alongside the edition lookups and results wait for it at most 2.5 seconds; after that
+the menu lists the languages of the results shown, and the scan finishes in the
+background to fill the cache. A failed scan never turns a working search into an
+outage.
+
+A typical search makes three Open Library requests: the search, the language scan,
+and the edition batch.
+
+Fallback results link to their source and do not support the Open Library edition picker. Google Books and Internet Archive catalogs differ from Open Library, so fallback result totals may differ.
+
+## Open Library requests and shared cache
+
+Every Open Library request identifies the site with a User-Agent naming the app and a
+contact, which Open Library rewards with three times the anonymous rate limit
+(https://openlibrary.org/developers/api). Set `OPEN_LIBRARY_CONTACT` to an email
+address; until then the public site URL is used.
+
+When the Neon database is configured, server instances share public catalog
+responses through a `catalog_cache` table: search responses (10 minutes, still
+live-checked before use), edition details (6 hours), trending lists (30 minutes),
+stack pages (1 hour) and Google Books results (1 day). The table is created on first
+use and expired rows are cleared occasionally. The cache is best effort: database
+reads and writes time out after 1.5 seconds and failures fall back to Open Library.
+Values over 256 KB are not shared. Only public catalog data is stored, never a
+reader's library, session or API keys.
+
+## Page structure and motion
+
+`src/pages/index.astro` and `src/components/BookSearch.astro` hold markup and their
+scoped styles; their browser code lives in `src/scripts/library-page.ts` and
+`src/scripts/book-search.ts`. The styles stay in the `.astro` files so Astro keeps
+scoping them to their component.
+
+`src/styles/motion.css` adds the decorative motion: skeleton cards while search,
+trending and stacks load; result cards that rise in; covers that fade in once loaded
+(`src/lib/cover-fade.ts`); a slight lift on hover; and fading dialogs and Undo
+notifications. Everything is switched off when the device asks for reduced motion.
 
 ## Tests
 
-Run `npm run astro -- check` for Astro/TypeScript diagnostics. Account and cloud
-sync regressions use Node's built-in runner:
+Run `npm test` for the whole suite and `npm run check` for Astro/TypeScript
+diagnostics. Individual files run with Node's built-in runner:
 
 ```sh
 node --experimental-strip-types --test tests/cloud-library.test.ts tests/website-account.test.ts

@@ -8,7 +8,7 @@
 
 ## ✨ Features
 
-- 🔎 **Search millions of books** from Open Library, with an automatic Internet Archive fallback when Open Library is down
+- 🔎 **Search millions of books** from Open Library, with automatic Google Books and Internet Archive fallbacks when Open Library is down
 
 - 📖 **Pick the exact edition** you own, with covers, details and a full-size cover viewer
 

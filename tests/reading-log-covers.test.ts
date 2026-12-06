@@ -145,6 +145,7 @@ test('sync refreshes all 238 editions in five batches and rejects failures in th
     workTitle: entry.work.title,
     subtitle: `Subtitle ${index + 1}`,
     author: entry.work.author_names.join(', '),
+    authorNames: entry.work.author_names,
     pubDate: '2020',
     isbn: `isbn-${index + 1}`,
     heroImage: `https://covers.openlibrary.org/b/id/${entry.work.cover_id}-M.jpg`,

@@ -7,6 +7,7 @@ export interface CloudBook {
   workKey?: string;
   isbn?: string;
   author?: string;
+  authorNames?: string[];
   rating?: number;
 }
 
@@ -95,6 +96,14 @@ export function validateCloudChanges(value: unknown): CloudChange[] {
       if (typeof change.book[field] !== 'number' || !Number.isFinite(change.book[field])
         || change.book[field] < 0) throw new Error('Invalid book number.');
       book[field] = change.book[field];
+    }
+    const authorNames: unknown = change.book.authorNames;
+    if (authorNames !== undefined) {
+      if (!Array.isArray(authorNames) || authorNames.length > 1000
+        || !authorNames.every((name: unknown) => typeof name === 'string' && name.trim() && name.length <= 4000)) {
+        throw new Error('Invalid book author names.');
+      }
+      book.authorNames = authorNames;
     }
     for (const field of ['openLibraryLocalOnly', 'openLibraryRemoved']) {
       if (change.book[field] === undefined) continue;

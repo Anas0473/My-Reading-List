@@ -122,6 +122,7 @@ export const GET: APIRoute = async ({ url, cookies }) => {
             author: Array.isArray(work.author_names)
               ? work.author_names.join(', ')
               : 'Unknown Author',
+            authorNames: Array.isArray(work.author_names) ? work.author_names : [],
             pubDate: String(work.first_publish_year || 'Unknown'),
             isbn: null,
             heroImage: work.cover_id
@@ -184,6 +185,7 @@ export const GET: APIRoute = async ({ url, cookies }) => {
           : [];
         if ((!book.author || book.author === 'Unknown Author') && editionAuthors.length) {
           book.author = editionAuthors.join(', ');
+          book.authorNames = editionAuthors;
         }
         book.title = edition.title || book.title;
         book.subtitle = edition.subtitle || null;

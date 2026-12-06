@@ -90,6 +90,13 @@ not override text editing or add redo.
 In Book details or an edition preview, click the cover (or focus it and press Enter)
 to open the full-size cover viewer. Click the viewer or press Escape to return
 to the details.
+The details panel lists edition metadata in aligned rows, starting with title,
+subtitle (when available), and author credits. Structured credits display one
+name per line under "Author" or "Authors"; older text-only credits stay intact.
+The "Pages" row appears only when a total is recorded for the selected edition.
+ISBNs are shown as
+recorded for the selected edition, with the ISBN-13 first when both formats are
+available. The label is "ISBN" for a single value and "ISBNs" for both.
 
 Search results use the same Book details and edition previews as My Lists.
 Click a result's cover, title, or non-interactive area to view its details.

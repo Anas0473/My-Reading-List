@@ -58,6 +58,14 @@ test('reordered fields are not a change, so an old copy cannot overwrite a ratin
   assert.equal(diffCloudBooks(cloudSnapshot([rated]), cloudSnapshot([{ ...rated, rating: 5 }])).length, 1);
 });
 
+test('cloud sync preserves separate author credits without splitting names containing commas', () => {
+  const book = { ...edition('/books/OL1M'), authorNames: ['Last, First', 'Second Author'] };
+  const change = { id: 'edition:OL1M', book };
+  assert.deepEqual(validateCloudChanges([change])[0].book?.authorNames, book.authorNames);
+  assert.throws(() => validateCloudChanges([{ ...change, book: { ...book, authorNames: ['Author', 42] } }]),
+    /Invalid book author names/);
+});
+
 test('cloud change validation rejects spoofed identities, unsafe URLs and invalid shelves', () => {
   const book = edition('/books/OL1M');
   const change = { id: 'edition:OL1M', book };

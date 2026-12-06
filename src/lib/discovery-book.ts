@@ -22,6 +22,7 @@ export function mapDiscoveryBook(work: any) {
     title: edition?.title || work.title || 'Untitled',
     subtitle: edition?.subtitle || (edition ? '' : work.subtitle) || '',
     author: authors.length ? authors.join(', ') : 'Unknown Author',
+    authorNames: authors,
     publisher: firstValue(edition?.publisher),
     authorKeys: Array.isArray(work.author_key) ? work.author_key : [],
     editionKeys: editionId ? [editionId] : [],

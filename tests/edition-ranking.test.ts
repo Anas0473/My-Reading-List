@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GET } from '../src/pages/api/book-editions.json';
+import { GET } from '../src/pages/api/book-editions.json.ts';
 
 const entries = Array.from({ length: 4200 }, (_, index) => ({
   key: `/books/OL${index + 1}M`,
@@ -10,6 +10,8 @@ const entries = Array.from({ length: 4200 }, (_, index) => ({
   publishers: [`Publisher ${index % 11}`],
   languages: [{ key: index % 3 ? '/languages/eng' : '/languages/fre' }],
   isbn_13: [`isbn-${index}`],
+  isbn_10: index === 0 ? ['1398840289'] : [],
+  number_of_pages: index === 0 ? 384 : null,
   covers: index % 4 ? [index + 1] : [],
   ocaid: index % 6 ? null : `archive-${index}`,
 }));
@@ -23,6 +25,8 @@ function legacyRanking(preferredId: string, language: string) {
     publisher: entry.publishers[0],
     language: entry.languages[0].key.replace('/languages/', ''),
     isbn: entry.isbn_13[0],
+    isbns: [...entry.isbn_13, ...entry.isbn_10],
+    pageCount: entry.number_of_pages,
     hasDigitalCopy: Boolean(entry.ocaid),
     coverImage: entry.covers[0] ? `https://covers.openlibrary.org/b/id/${entry.covers[0]}-M.jpg` : null,
     url: `https://openlibrary.org${entry.key}`,
@@ -69,6 +73,7 @@ test('large edition lists have exactly the same data and ranking with one public
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
     assert.equal(url.pathname, '/works/OL1W/editions.json');
+    assert.ok(url.searchParams.get('fields')?.split(',').includes('number_of_pages'));
     const offset = Number(url.searchParams.get('offset'));
     return Response.json({ size: entries.length, entries: entries.slice(offset, offset + 1000) });
   };

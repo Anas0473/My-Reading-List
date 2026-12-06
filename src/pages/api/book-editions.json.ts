@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { getEditionIsbns, getEditionPageCount } from '../../lib/edition-metadata.ts';
 
 const EDITIONS_PAGE_SIZE = 1000;
 // A safety cap for works with an extreme number of editions.
@@ -52,7 +53,7 @@ export const GET: APIRoute = async ({ url }) => {
       const params = new URLSearchParams({
         limit: String(EDITIONS_PAGE_SIZE),
         offset: String(offset),
-        fields: 'key,title,subtitle,publish_date,publishers,isbn_10,isbn_13,covers,languages,ocaid',
+        fields: 'key,title,subtitle,publish_date,publishers,isbn_10,isbn_13,number_of_pages,covers,languages,ocaid',
       });
       const response = await fetch(`https://openlibrary.org/${workKey}/editions.json?${params}`, {
         headers: { 'User-Agent': 'my-book-library/0.0.1' },
@@ -91,6 +92,8 @@ export const GET: APIRoute = async ({ url }) => {
         publisher: edition.publishers?.[0] || 'Unknown publisher',
         language: edition.languages?.[0]?.key?.replace('/languages/', '') || 'Unknown language',
         isbn: edition.isbn_13?.[0] || edition.isbn_10?.[0] || null,
+        isbns: getEditionIsbns(edition),
+        pageCount: getEditionPageCount(edition.number_of_pages),
         hasDigitalCopy: Boolean(edition.ocaid),
         coverImage: edition.covers?.[0]
           ? `https://covers.openlibrary.org/b/id/${edition.covers[0]}-M.jpg`

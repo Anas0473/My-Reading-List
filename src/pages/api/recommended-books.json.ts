@@ -188,6 +188,7 @@ function mapRecommendedWork(work: any, edition: any = null, selectedLanguage = '
     title: edition?.title || work.title,
     subtitle: edition?.subtitle || '',
     author: authorNames.length ? authorNames.join(', ') : 'Unknown Author',
+    authorNames,
     authorKeys,
     publisher: edition?.publishers?.[0] || '',
     editionCount: Number(work.edition_count) || 0,

@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
-import { communityRating } from '../../lib/community-rating';
-import { findMatchingEdition as lookupMatchingEdition } from '../../lib/editions';
-import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../lib/responsive-page-size';
+import { communityRating } from '../../lib/community-rating.ts';
+import { findMatchingEdition as lookupMatchingEdition } from '../../lib/editions.ts';
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../lib/responsive-page-size.ts';
 
 const matchingEditionCache = new Map<string, { expiresAt: number; edition: any }>();
 const findSearchMatchingEdition = async (
@@ -203,6 +203,7 @@ async function fetchInternetArchiveFallback({
       title: item.title || 'Untitled',
       subtitle: null,
       author: Array.isArray(item.creator) ? item.creator.join(', ') : item.creator || 'Unknown Author',
+      authorNames: Array.isArray(item.creator) ? item.creator : item.creator ? [item.creator] : [],
       publisher: Array.isArray(item.publisher) ? item.publisher[0] : item.publisher || null,
       authorKeys: [],
       editionKeys: [],
@@ -360,9 +361,10 @@ export const GET: APIRoute = async ({ url }) => {
       const workKey = isEdition ? record.works?.[0]?.key || null : record.key;
       const key = workKey || record.key;
       const coverId = isEdition ? record.covers?.[0] : record.covers?.[0];
-      let author = Array.isArray(record.authors)
-        ? record.authors.map((item: any) => item.name).filter(Boolean).join(', ')
-        : record.by_statement?.replace(/^by\s+/i, '') || 'Unknown Author';
+      let authorNames = Array.isArray(record.authors)
+        ? record.authors.map((item: any) => item.name).filter(Boolean)
+        : [];
+      let author = authorNames.join(', ') || record.by_statement?.replace(/^by\s+/i, '') || 'Unknown Author';
 
       if ((!author || author === 'Unknown Author') && workKey) {
         const authorParams = new URLSearchParams({
@@ -374,9 +376,10 @@ export const GET: APIRoute = async ({ url }) => {
           const authorResponse = await fetch(`https://openlibrary.org/search.json?${authorParams}`);
           if (authorResponse.ok) {
             const authorData = await authorResponse.json();
-            const authorNames = authorData.docs?.[0]?.author_name;
-            if (Array.isArray(authorNames) && authorNames.length > 0) {
-              author = authorNames.join(', ');
+            const names = authorData.docs?.[0]?.author_name;
+            if (Array.isArray(names) && names.length > 0) {
+              authorNames = names;
+              author = names.join(', ');
             }
           }
         } catch {
@@ -394,6 +397,7 @@ export const GET: APIRoute = async ({ url }) => {
         title: record.title || 'Untitled',
         subtitle: record.subtitle || null,
         author,
+        authorNames,
         publisher: Array.isArray(record.publishers) ? record.publishers[0] || null : record.publishers || null,
         pubDate: record.publish_date || record.first_publish_year || 'Unknown',
         isbn: record.isbn_13?.[0] || record.isbn_10?.[0] || null,
@@ -744,6 +748,7 @@ export const GET: APIRoute = async ({ url }) => {
         title: edition?.title || doc.title,
         subtitle: edition?.subtitle || doc.subtitle || null,
         author: doc.author_name ? doc.author_name.join(', ') : 'Unknown Author',
+        authorNames: doc.author_name || [],
         publisher: edition?.publishers?.[0] || (Array.isArray(doc.publisher) ? doc.publisher[0] : doc.publisher) || null,
         authorKeys: doc.author_key || [],
         editionKeys: edition?.key ? [edition.key.replace(/^\/?books\//i, '')] : (doc.edition_key || []),

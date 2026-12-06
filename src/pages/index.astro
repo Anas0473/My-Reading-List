@@ -1265,21 +1265,13 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         :global(.category-edition-preview .category-edition-preview-details h4) {
           font-size: calc(1.15 * var(--preview-unit));
         }
-        :global(.category-edition-preview .category-edition-preview-subtitle),
-        :global(.category-edition-preview .category-book-detail-author) {
-          margin-top: calc(0.35 * var(--preview-unit));
-          font-size: calc(0.85 * var(--preview-unit));
-        }
         :global(.category-edition-preview:not([hidden]) .category-edition-preview-body .category-edition-preview-meta) {
-          gap: calc(0.8 * var(--preview-unit));
-          column-gap: calc(1.5 * var(--preview-unit));
-          margin: var(--preview-unit) 0;
+          margin-bottom: var(--preview-unit);
         }
         :global(.category-edition-preview .category-edition-preview-body .category-edition-preview-meta dt) {
           font-size: calc(0.8 * var(--preview-unit));
         }
         :global(.category-edition-preview .category-edition-preview-body .category-edition-preview-meta dd) {
-          margin-top: calc(0.2 * var(--preview-unit));
           font-size: calc(0.95 * var(--preview-unit));
         }
         :global(.category-edition-preview .category-edition-actions) {
@@ -1325,11 +1317,6 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         :global(.edition-dialog.saved-book-detail-dialog) {
           /* Keep saved-book covers at their original 48rem-dialog size. */
           --preview-cover-width: calc((48rem - 2.2rem - 2px - 1.25rem) * 0.4);
-        }
-        :global(.category-edition-preview:not([hidden]) .category-edition-preview-meta),
-        :global(.saved-book-detail-dialog .category-edition-preview-meta) {
-          grid-template-columns: minmax(0, 1fr) max-content;
-          column-gap: 1.5rem;
         }
         :global(.edition-dialog:has(.category-edition-preview:not([hidden]) .category-book-detail-no-cover)),
         :global(.saved-book-detail-dialog:has(.category-book-detail-no-cover)) {
@@ -1378,38 +1365,39 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         border-radius: 6px;
         background: var(--surface-dark-2);
       }
-      :global(.category-book-detail-author) {
-        margin: 0.35rem 0 0;
-        color: var(--text-dark-muted);
-        font-size: 0.85rem;
-      }
       :global(.category-edition-preview-details h4) {
         margin: 0;
         font-size: 1.15rem;
         line-height: 1.3;
       }
-      :global(.category-edition-preview-subtitle) {
-        margin: 0.35rem 0 0;
-        color: var(--text-dark-muted);
-        font-size: 0.85rem;
-      }
       :global(.category-edition-preview-meta) {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.8rem;
-        margin: 1rem 0;
+        margin: 0 0 1.15rem;
+        border-top: 1px solid var(--border-dark);
       }
-      :global(.category-edition-preview-meta div) {
-        min-width: 0;
+      :global(.category-edition-preview-meta > div) {
+        display: grid;
+        grid-template-columns: minmax(5rem, 30%) minmax(0, 1fr);
+        gap: 0.15rem 0.75rem;
+        align-items: baseline;
+        padding: calc(0.4 * var(--preview-unit, 1rem)) 0;
+        border-bottom: 1px solid var(--border-dark);
       }
       :global(.category-edition-preview-meta dt) {
         color: var(--text-dark-muted);
         font-size: 0.7rem;
       }
       :global(.category-edition-preview-meta dd) {
-        margin: 0.2rem 0 0;
+        grid-column: 2;
+        margin: 0;
         overflow-wrap: anywhere;
         font-size: 0.82rem;
+      }
+      :global(.category-edition-preview-isbns dd) {
+        font-variant-numeric: tabular-nums;
+      }
+      :global(.category-edition-preview-isbns .isbn-lookup-status) {
+        color: var(--text-dark-muted);
+        font-size: 0.75rem;
       }
       :global(.category-edition-open-link) {
         display: inline-flex;
@@ -2457,6 +2445,7 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         editionButton.className = "edition-button category-edition-button";
         editionButton.dataset.title = book.title;
         editionButton.dataset.author = book.author || "";
+        editionButton.dataset.authorNames = JSON.stringify(book.authorNames || []);
         editionButton.dataset.work = book.workKey || "";
         editionButton.dataset.editionKey = book.editionKey || "";
         editionButton.dataset.editionCount = String(Number(book.editionCount) || 0);
@@ -4146,6 +4135,80 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         });
       }
 
+      function renderEditionMetadata(
+        { title, subtitle, author, authorNames }: {
+          title: string;
+          subtitle: string;
+          author: string;
+          authorNames: unknown;
+        },
+        items: Array<[string, string]>,
+        isbns: string[],
+        pageCount: number | null,
+        digitalCopy?: string,
+      ) {
+        const metadata = document.createElement("dl");
+        metadata.className = "category-edition-preview-meta";
+        function addRow(label: string, value?: string | HTMLElement, before: HTMLElement | null = null) {
+          const row = document.createElement("div");
+          const term = document.createElement("dt");
+          term.textContent = label;
+          row.appendChild(term);
+          if (value !== undefined) addValue(row, value);
+          metadata.insertBefore(row, before);
+          return { row, term };
+        }
+        function addValue(row: HTMLElement, value: string | HTMLElement) {
+          const description = document.createElement("dd");
+          description.append(value);
+          row.appendChild(description);
+          return description;
+        }
+        const titleText = document.createElement("h4");
+        titleText.textContent = title;
+        addRow("Title", titleText);
+        if (subtitle) addRow("Subtitle", subtitle);
+        const names = Array.isArray(authorNames)
+          ? [...new Set(authorNames.filter((name): name is string => typeof name === "string" && Boolean(name.trim()))
+            .map((name) => name.trim()))]
+          : [];
+        const { row: authorRow } = addRow(names.length > 1 ? "Authors" : "Author");
+        (names.length ? names : [author || "Not listed"]).forEach((name) => addValue(authorRow, name));
+        items.forEach(([label, value]) => addRow(label, value));
+        const { row: isbnRow, term: isbnLabel } = addRow("ISBN");
+        isbnRow.className = "category-edition-preview-isbns";
+        if (digitalCopy !== undefined) addRow("Digital copy", digitalCopy);
+
+        function showPages(count: number | null) {
+          if (count !== null) addRow("Pages", count.toLocaleString("en"), isbnRow);
+        }
+        function showIsbns(values: string[], status?: string) {
+          isbnLabel.textContent = values.length > 1 ? "ISBNs" : "ISBN";
+          isbnRow.replaceChildren(isbnLabel);
+          (values.length ? values : ["Not listed"]).forEach((value) => addValue(isbnRow, value));
+          if (status) addValue(isbnRow, status).className = "isbn-lookup-status";
+        }
+        showPages(pageCount);
+        showIsbns(isbns);
+        return { metadata, showIsbns, showPages };
+      }
+
+      async function loadEditionMetadata(editionId: string) {
+        const response = await fetch("/api/edition-languages.json", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ editionKeys: [editionId] }),
+        });
+        if (!response.ok) throw new Error(`Edition lookup returned ${response.status}`);
+        const data: {
+          resolved: string[];
+          isbns: Record<string, string[]>;
+          pageCounts: Record<string, number>;
+        } = await response.json();
+        if (!data.resolved.includes(editionId)) throw new Error(`Could not resolve edition ${editionId}`);
+        return { isbns: data.isbns[editionId] ?? [], pageCount: data.pageCounts[editionId] ?? null };
+      }
+
       function openSavedBookDetails(card: HTMLElement, cover: HTMLImageElement | null, searchBook: any = null) {
         const coverSrc = cover?.src || "";
         const localBook = searchBook || (card.dataset.localBookKey
@@ -4168,7 +4231,8 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
           "Not listed",
         ).trim();
         const publisher = String(localBook?.publisher || card.dataset.publisher || "Not listed").trim();
-        const isbn = String(localBook?.isbn || card.dataset.isbn || "Not listed").trim();
+        const isbn = String(localBook?.isbn || card.dataset.isbn || "").trim();
+        const isbns = isbn ? [isbn] : [];
         const editionKey = String(localBook?.editionKey || card.dataset.editionKey || "");
         const editionId = normalizeEditionId(editionKey);
         const editionLink = localBook?.editionUrl ||
@@ -4217,38 +4281,23 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
 
         const details = document.createElement("div");
         details.className = "category-edition-preview-details";
-        const bookTitle = document.createElement("h4");
-        bookTitle.textContent = title;
-        details.appendChild(bookTitle);
-        if (subtitle) {
-          const subtitleText = document.createElement("p");
-          subtitleText.className = "category-edition-preview-subtitle";
-          subtitleText.textContent = subtitle;
-          details.appendChild(subtitleText);
-        }
-        const authorText = document.createElement("p");
-        authorText.className = "category-book-detail-author";
-        authorText.textContent = author;
-        details.appendChild(authorText);
-
-        const metadata = document.createElement("dl");
-        metadata.className = "category-edition-preview-meta";
-        const metadataItems: Array<[string, string]> = [
+        const { metadata, showIsbns, showPages } = renderEditionMetadata({
+          title, subtitle, author, authorNames: localBook?.authorNames,
+        }, [
           ["Language", getDetailLanguageName(language)],
           ["Published", published],
           ["Publisher", publisher],
-          ["ISBN", isbn],
-        ];
-        metadataItems.forEach(([label, value]) => {
-          const item = document.createElement("div");
-          const term = document.createElement("dt");
-          term.textContent = label;
-          const description = document.createElement("dd");
-          description.textContent = value;
-          item.append(term, description);
-          metadata.appendChild(item);
-        });
+        ], isbns, null);
         details.appendChild(metadata);
+        if (editionId) {
+          loadEditionMetadata(editionId).then(({ isbns: recordedIsbns, pageCount }) => {
+            if (recordedIsbns.length) showIsbns(recordedIsbns);
+            showPages(pageCount);
+          }).catch((error) => {
+            console.warn("Could not check ISBNs or pages for this edition.", error);
+            showIsbns(isbns, "Could not check Open Library for ISBNs or pages.");
+          });
+        }
 
         const savedBook = localBooks.find((book) => localBook && isSameBook(book, localBook));
         if (savedBook?.status === "Read") {
@@ -4356,6 +4405,7 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         const work = button.dataset.work || "";
         const title = button.dataset.title || "";
         const author = button.dataset.author || "";
+        const authorNames: unknown = JSON.parse(button.dataset.authorNames || "[]");
         const params = new URLSearchParams();
         if (work) params.set("work", work);
         else {
@@ -4564,42 +4614,17 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
 
             const details = document.createElement("div");
             details.className = "category-edition-preview-details";
-            const editionTitle = document.createElement("h4");
-            editionTitle.textContent = edition.title;
-            details.appendChild(editionTitle);
-            if (edition.subtitle) {
-              const subtitle = document.createElement("p");
-              subtitle.className = "category-edition-preview-subtitle";
-              subtitle.textContent = edition.subtitle;
-              details.appendChild(subtitle);
-            }
-
-            const authorText = document.createElement("p");
-            authorText.className = "category-book-detail-author";
-            authorText.textContent = author || "Not listed";
-            details.appendChild(authorText);
-
-            const metadata = document.createElement("dl");
-            metadata.className = "category-edition-preview-meta";
             const pubDate = Array.isArray(edition.pubDate)
               ? edition.pubDate.filter(Boolean).join(", ")
               : String(edition.pubDate || "Unknown");
-            const metadataItems: Array<[string, string]> = [
+            const { metadata } = renderEditionMetadata({
+              title: edition.title, subtitle: edition.subtitle || "", author, authorNames,
+            }, [
               ["Language", getDetailLanguageName(String(edition.language || ""))],
               ["Published", pubDate],
               ["Publisher", String(edition.publisher || "Unknown")],
-              ["ISBN", String(edition.isbn || "Not listed")],
-              ["Digital copy", edition.hasDigitalCopy ? "Available" : "Not listed"],
-            ];
-            metadataItems.forEach(([label, value]) => {
-              const item = document.createElement("div");
-              const term = document.createElement("dt");
-              term.textContent = label;
-              const description = document.createElement("dd");
-              description.textContent = value;
-              item.append(term, description);
-              metadata.appendChild(item);
-            });
+            ], edition.isbns?.length ? edition.isbns : edition.isbn ? [edition.isbn] : [],
+            edition.pageCount ?? null, edition.hasDigitalCopy ? "Available" : "Not listed");
             details.appendChild(metadata);
 
             const openLink = document.createElement("a");
@@ -4620,6 +4645,7 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
               title: edition.title || title,
               subtitle: edition.subtitle || "",
               author,
+              authorNames,
               pubDate: Array.isArray(edition.pubDate)
                 ? edition.pubDate.filter(Boolean).join(", ")
                 : String(edition.pubDate || ""),

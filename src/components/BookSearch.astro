@@ -1496,6 +1496,7 @@ const { libraryBooks = [] } = Astro.props;
       title: book.title,
       subtitle: book.subtitle,
       author: book.author,
+      authorNames: book.authorNames,
       publisher: book.publisher,
       pubDate: book.pubDate,
       isbn: book.isbn,
@@ -1658,6 +1659,7 @@ const { libraryBooks = [] } = Astro.props;
         button.dataset.work = book.workKey || '';
         button.dataset.title = book.title || '';
         button.dataset.author = book.author || '';
+        button.dataset.authorNames = JSON.stringify(book.authorNames || []);
         button.dataset.editionKey = button.dataset.preferredEdition || '';
         button.dataset.editionLanguage = (editionLanguage.includes(',') ? '' : editionLanguage) || book.editionLanguage || '';
         button.dataset.editionCount = String(book.editionCount || 0);

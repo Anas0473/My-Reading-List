@@ -755,7 +755,7 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         display: none;
       }
       :global(.local-book-details) { display: flex; flex: 1; flex-direction: column; align-items: flex-start; }
-      :global(.local-book-details > .cover-img),
+      :global(.local-book-details > .cover-shine),
       :global(.local-book-details > .cover-placeholder) { align-self: stretch; }
       :global(.saved-book-rating) { display: block; margin: auto 0 0; padding: .5rem 0 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 1rem; cursor: pointer; }
       :global(.saved-book-rating:hover) { opacity: .8; }
@@ -1062,6 +1062,10 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         color: inherit;
         text-decoration: none;
       }
+      :global(.card .cover-shine),
+      :global(.card .cover-placeholder) {
+        margin-bottom: 0.75rem;
+      }
       :global(.card .cover-img),
       :global(.card .cover-placeholder) {
         display: block;
@@ -1069,7 +1073,6 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         height: auto;
         aspect-ratio: 2 / 3;
         box-sizing: border-box;
-        margin-bottom: 0.75rem;
         border-radius: 6px;
       }
       :global(.card .cover-img) {
@@ -1487,6 +1490,25 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
       }
       :global(.selection-mode .card .cover-img) {
         cursor: pointer;
+      }
+      @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+        :global(.cover-shine) {
+          position: relative;
+          overflow: clip;
+          border-radius: 6px;
+        }
+        :global(.cover-shine:hover::after) {
+          content: "";
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          background: linear-gradient(115deg, transparent 25%, rgb(255 255 255 / 28%) 58%, transparent 62%);
+          animation: cover-shine-sweep 600ms ease-out both;
+        }
+        @keyframes cover-shine-sweep {
+          from { transform: translate(-100%, -50%); }
+          to { transform: translate(100%, 50%); }
+        }
       }
       :global(.cover-lightbox) {
         max-width: 90vw;
@@ -2409,7 +2431,10 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
               image.src = fallbackImage;
             }, { once: true });
           }
-          details.appendChild(image);
+          const coverFrame = document.createElement("div");
+          coverFrame.className = "cover-shine";
+          coverFrame.appendChild(image);
+          details.appendChild(coverFrame);
         } else {
           const placeholder = document.createElement("div");
           placeholder.className = "cover-placeholder";
@@ -4106,7 +4131,7 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
       function createCoverZoomButton(image: HTMLImageElement) {
         const zoomButton = document.createElement("button");
         zoomButton.type = "button";
-        zoomButton.className = "book-detail-cover-zoom";
+        zoomButton.className = "book-detail-cover-zoom cover-shine";
         zoomButton.setAttribute("aria-label", `View full-size ${image.alt.replace(/^Cover/, "cover")}`);
         zoomButton.title = "View full-size cover";
         zoomButton.addEventListener("mousedown", (event) => {

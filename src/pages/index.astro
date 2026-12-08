@@ -1192,10 +1192,12 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
       }
       :global(.category-edition-actions .category-edition-open-link),
       :global(.category-edition-actions .shelf-control) {
-        width: min(9.75rem, 100%);
         max-width: 100%;
         height: 2.25rem;
         box-sizing: border-box;
+      }
+      :global(.category-edition-actions .shelf-control) {
+        width: min(9.75rem, 100%);
       }
       :global(.category-edition-actions .shelf-control > button) {
         min-height: 0;
@@ -1284,12 +1286,13 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         }
         :global(.category-edition-preview .category-edition-actions .category-edition-open-link),
         :global(.category-edition-preview .category-edition-actions .shelf-control) {
-          width: min(calc(9.75 * var(--preview-unit)), 100%);
           height: calc(2.25 * var(--preview-unit));
+        }
+        :global(.category-edition-preview .category-edition-actions .shelf-control) {
+          width: min(calc(9.75 * var(--preview-unit)), 100%);
         }
         :global(.category-edition-preview .category-edition-open-link) {
           min-height: 0;
-          padding: calc(0.4 * var(--preview-unit)) calc(0.7 * var(--preview-unit));
           font-size: calc(0.8 * var(--preview-unit));
         }
         :global(.category-edition-preview .shelf-control .shelf-primary) {
@@ -1402,20 +1405,31 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
       :global(.category-edition-open-link) {
         display: inline-flex;
         align-items: center;
-        justify-content: center;
         min-height: 2.2rem;
-        box-sizing: border-box;
-        padding: 0.4rem 0.7rem;
-        border: 1px solid var(--border-dark);
-        border-radius: 8px;
-        background: var(--surface-dark-2);
-        color: var(--text-dark);
+        color: var(--text-dark-muted);
         font-size: 0.8rem;
-        text-decoration: none;
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
       }
       :global(.category-edition-open-link:hover) {
-        border-color: var(--accent);
-        color: var(--accent);
+        color: var(--text-dark);
+      }
+      :global(.saved-book-detail-dialog .edition-dialog-header .edition-dialog-close),
+      :global(.edition-dialog:has(.category-edition-preview:not([hidden])) .edition-dialog-header .edition-dialog-close) {
+        border-color: transparent;
+        background: transparent;
+        color: var(--text-dark-muted);
+      }
+      :global(.saved-book-detail-dialog .edition-dialog-header .edition-dialog-close:hover),
+      :global(.edition-dialog:has(.category-edition-preview:not([hidden])) .edition-dialog-header .edition-dialog-close:hover) {
+        background: var(--surface-dark-2);
+        color: var(--text-dark);
+      }
+      :global(.category-edition-open-link:focus-visible),
+      :global(.saved-book-detail-dialog .edition-dialog-close:focus-visible),
+      :global(.edition-dialog:has(.category-edition-preview:not([hidden])) .edition-dialog-close:focus-visible) {
+        outline: 2px solid var(--page-focus);
+        outline-offset: 2px;
       }
       :global(body:has(#website-account[data-open-library-only="true"]) .card .open-library-removed) {
         display: inline-block;

@@ -89,7 +89,8 @@ not override text editing or add redo.
 
 In Book details or an edition preview, click the cover (or focus it and press Enter)
 to open the full-size cover viewer. Click the viewer or press Escape to return
-to the details. On devices with a fine hover pointer, book covers in the lists,
+to the details. Cover images have square corners throughout the site.
+On devices with a fine hover pointer, book covers in the lists,
 search, discovery, and detail previews show one diagonal shine per hover.
 The effect is disabled when reduced motion is requested.
 The details panel lists edition metadata in aligned rows, starting with title,

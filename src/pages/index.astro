@@ -1073,7 +1073,6 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         height: auto;
         aspect-ratio: 2 / 3;
         box-sizing: border-box;
-        border-radius: 6px;
       }
       :global(.card .cover-img) {
         object-fit: contain;
@@ -1084,6 +1083,7 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         align-items: center;
         justify-content: center;
         border: 1px dashed var(--line);
+        border-radius: 6px;
         background: var(--fill);
         color: var(--faint);
         font-size: 0.68rem;
@@ -1348,7 +1348,6 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         height: auto;
         max-height: min(56vh, 32rem);
         align-self: start;
-        border-radius: 6px;
         background: transparent;
         object-fit: contain;
         object-position: top center;
@@ -1495,7 +1494,6 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         :global(.cover-shine) {
           position: relative;
           overflow: clip;
-          border-radius: 6px;
         }
         :global(.cover-shine:hover::after) {
           content: "";
@@ -1525,7 +1523,6 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         min-width: 0;
         padding: 0;
         border: 0;
-        border-radius: 6px;
         background: transparent;
         align-self: start;
         cursor: zoom-in;
@@ -1544,7 +1541,6 @@ const accountSignedIn = Boolean(websiteCloudOwner(Astro.locals));
         max-width: 90vw;
         max-height: 90vh;
         object-fit: contain;
-        border-radius: 8px;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
       }
 
